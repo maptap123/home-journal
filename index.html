@@ -39,9 +39,9 @@ h2{position:relative;isolation:isolate;display:inline-block;font-size:32px;paddi
 </style>
 <section id="gate"><form id="login"><img src="now.webp" width="150" height="150" alt="" style="margin:0 0 -8px -14px">
 <h1>Journal<br>日記</h1>
-<label id="codebox" hidden>Setup code 設定碼<input id="setupcode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="20"></label>
-<label><span id="pinlabel">PIN 密碼</span><input id="pin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" style="-webkit-text-security:disc;font-size:32px;letter-spacing:.5em;text-align:center"></label>
-<button class="go" id="enter">Open 開啟</button><p id="gatemsg" role="alert"></p><button type="button" id="recode" style="background:none;border:0">Use a setup code 使用設定碼</button></form></section>
+<label><span id="pinlabel">PIN</span><input id="pin" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" style="-webkit-text-security:disc;font-size:32px;letter-spacing:.4em;text-align:center"></label>
+<label id="againbox" hidden>Type it again 再輸入一次<input id="again" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" style="-webkit-text-security:disc;font-size:32px;letter-spacing:.4em;text-align:center"></label>
+<button class="go" id="enter">Open 開啟</button><p id="gatemsg" role="alert"></p></form></section>
 <script src="supabase-2.119.2.js"></script>
 <script>
 // Storage for the journal: a signed-in Supabase session. The key below is the public one;
@@ -92,23 +92,28 @@ const journal=(()=>{
     await api.refresh();await unseal();open();
     setInterval(()=>{if(!document.hidden)api.refresh().catch(console.error)},60000);
     let left=0;document.addEventListener("visibilitychange",()=>{if(document.hidden){left=Date.now();return}if(Date.now()-left>9e5)api.lock();else api.refresh().catch(console.error)})}
-  // This device was set up once with a private code. After that the PIN opens it.
+  // One shared PIN opens the journal anywhere. A device that has opened it before is remembered,
+  // so strangers guessing from elsewhere can't lock it out.
   const KEY="home-journal-device";let device=null;try{device=JSON.parse(localStorage.getItem(KEY))}catch{}
-  const M={code:"That code is wrong, used or expired. 設定碼不正確、已使用或過期。",wrong:"Wrong PIN. PIN 不正確。",wait:"Too many tries. Wait 5 minutes. 嘗試太多次,請等 5 分鐘。",setup:"This device needs a new setup code. 這台裝置需要新的設定碼。",pin:"The PIN is 4 digits. PIN 是 4 個數字。",net:"Couldn't reach the journal. Try again. 無法連線,請再試一次。",easy:"Pick a PIN that's harder to guess. 請選較難猜的 PIN。",store:"This browser is blocking storage, so it can't be set up. 瀏覽器禁止儲存,無法設定。"};
+  const M={wrong:"Wrong PIN. PIN 不正確。",wait:"Too many tries. Wait 5 minutes. 嘗試太多次,請等 5 分鐘。",blocked:"Too many wrong PINs from new devices today. Use a device that has opened it before, or try again tomorrow. 今天新裝置輸入錯誤太多次,請用曾開啟過的裝置,或明天再試。",pin:"The PIN is 6 digits. PIN 是 6 個數字。",net:"Couldn't reach the journal. Try again. 無法連線,請再試一次。",easy:"Pick a PIN that's harder to guess. 請選較難猜的 PIN。",same:"The two PINs don't match. 兩次輸入的 PIN 不同。",code:"This link was already used or has expired. 連結已使用或過期。",unset:"No PIN has been chosen yet. Use the set-up link. 尚未設定 PIN,請使用設定連結。"};
   const note=m=>$("gatemsg").textContent=M[m]||M.net;
-  function mode(setup){$("codebox").hidden=!setup;$("recode").hidden=setup;$("pinlabel").textContent=setup?"Choose a 4-digit PIN 設定 4 位數 PIN":"PIN";$("enter").textContent=setup?"Set up this device 設定這台裝置":"Open 開啟";$(setup?"setupcode":"pin").focus()}
-  $("recode").onclick=()=>mode(true);mode(!device);
-  $("pin").oninput=()=>{$("pin").value=$("pin").value.replace(/\D/g,"");if($("pin").value.length===4&&$("codebox").hidden)$("login").requestSubmit()};
+  const easy=p=>/^(\d)\1{5}$/.test(p)||"01234567890123456789".includes(p)||"98765432109876543210".includes(p)||/^(\d\d)\1\1$/.test(p)||/^(\d{3})\1$/.test(p);
+  const post=async(route,body,jwt)=>{const r=await fetch(URL_+"/functions/v1/join/"+route,{method:"POST",headers:{"Content-Type":"application/json",...(jwt?{Authorization:"Bearer "+jwt}:{})},body:JSON.stringify(body)});return{ok:r.ok,...await r.json()}};
+  const code=(location.hash.match(/^#set-([A-Z0-9]{20})$/)||[])[1];let choosing=!!code;
+  const show=()=>{$("againbox").hidden=!choosing;$("pinlabel").textContent=choosing?"Choose one 6-digit PIN for the journal 選一組 6 位數 PIN":"PIN";$("enter").textContent=choosing?"Save PIN 儲存 PIN":"Open 開啟";$("pin").focus()};
+  if(code)history.replaceState(null,"",location.pathname);show();
+  for(const n of["pin","again"])$(n).oninput=()=>{$(n).value=$(n).value.replace(/\D/g,"");if(n==="pin"&&!choosing&&$(n).value.length===6)$("login").requestSubmit()};
   let going=false;
-  $("login").onsubmit=async e=>{e.preventDefault();if(going)return;const setup=!$("codebox").hidden,pin=$("pin").value;$("gatemsg").textContent="";
-    if(!/^\d{4}$/.test(pin))return note("pin");if(setup&&(/^(\d)\1{3}$/.test(pin)||pin==="1234"||pin==="4321"))return note("easy");
-    if(setup)try{localStorage.setItem(KEY+"-test","1");localStorage.removeItem(KEY+"-test")}catch{return note("store")}
+  $("login").onsubmit=async e=>{e.preventDefault();if(going)return;const pin=$("pin").value;$("gatemsg").textContent="";
+    if(!/^\d{6}$/.test(pin))return note("pin");if(choosing){if(easy(pin))return note("easy");if($("again").value!==pin)return note("same")}
     going=true;$("enter").disabled=true;
-    try{const r=await fetch(URL_+"/functions/v1/join/"+(setup?"setup":"unlock"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(setup?{code:$("setupcode").value,pin}:{device:device.device,secret:device.secret,pin})}),w=await r.json();
-      if(!r.ok){$("pin").value="";note(w.error);if(w.error==="setup")mode(true)}
-      else{if(setup){device={device:w.device,secret:w.secret};localStorage.setItem(KEY,JSON.stringify(device));mode(false)}
+    try{if(choosing){const w=await post("setpin",{code,pin});if(!w.ok){note(w.error);if(w.error==="code"){choosing=false;show();note("code")}return}choosing=false;show();if(w.device)device={device:w.device,secret:w.secret};if(w.device)try{localStorage.setItem(KEY,JSON.stringify(device))}catch{}}
+      const w=await post("open",{pin,device:device?.device,secret:device?.secret});
+      if(!w.ok){$("pin").value="";note(w.error)}
+      else{if(w.device)try{localStorage.setItem(KEY,JSON.stringify({device:w.device,secret:w.secret}))}catch{}
         ok(await sb.auth.setSession({access_token:w.access_token,refresh_token:w.refresh_token}));await enter()}}
-    catch(x){console.error(x);if($("gate"))note("net")}going=false;if($("enter"))$("enter").disabled=false};
+    catch(x){console.error(x);if($("gate"))note("net")}finally{going=false;if($("enter"))$("enter").disabled=false}};
+  api.easy=easy;api.changePin=async pin=>{const{data:{session}}=await sb.auth.getSession();const w=await post("setpin",{pin},session?.access_token);if(!w.ok)throw new Error("setpin");if(w.device)localStorage.setItem(KEY,JSON.stringify({device:w.device,secret:w.secret}))};
   window.claude={use:async n=>n==="db"?db:n==="assets"?assets:null};
   return api})();
 </script></body></html>
