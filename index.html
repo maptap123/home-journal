@@ -5,8 +5,8 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://aigcyivjfceywuwxzxcc.supabase.co; connect-src 'self' https://aigcyivjfceywuwxzxcc.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#ffb8c6">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@700;800&display=swap">
+<meta name="theme-color" content="#ffd3dc">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat+Brush&family=Nunito:wght@400;600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#220a19);--ink:light-dark(#3a1029,#ffe9ef);--soft:light-dark(#755066,#d3a9bb);--sky:light-dark(#ffb8c6,#4a1535);--wood:light-dark(#5d2140,#c88aa4);--petal:light-dark(#fff,#ffd3de);--hot:light-dark(#c9184a,#ff8fa8);--onhot:light-dark(#fff,#2a0a1c);--sun:#ffc93c;--line:light-dark(#efcfd9,#5b2a45);--field:light-dark(#fff2f5,#33122a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -22,12 +22,22 @@ button.go,button[aria-pressed=true]{background:var(--hot);border-color:var(--hot
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.soft{color:var(--soft);font-size:15px}
 fieldset{border:0;margin:0;padding:0}fieldset[disabled]{opacity:.55}[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+:root{--bg:light-dark(#fff,#221b38);--ink:light-dark(#4a2a55,#fbeef7);--soft:light-dark(#765a80,#cdb9dc);--sky:var(--bg);--wood:light-dark(#8a5a5c,#c79a94);--hot:light-dark(#c4335f,#ff9db4);--line:light-dark(#eadcf0,#4a3d68);--field:light-dark(#fdf6fb,#2d2448);--onhot:#3b1f47;--c:#ff9db0;--sun:#ffb52e}
+h1,h2,.big,.days strong,.stats b,#knum{font-family:"Caveat Brush","LXGW WenKai TC","PingFang TC","Microsoft JhengHei",cursive!important;font-weight:400!important}
+body{font-family:Nunito,"PingFang TC","Microsoft JhengHei",sans-serif}
+button,input,select,textarea{border-radius:18px}
+button.go,button[aria-pressed=true],.file,.bar{position:relative;isolation:isolate;background:none!important;border-color:transparent!important;color:var(--ink)}
+button.go,.file,button[aria-pressed=true],.bar{color:#3b1f47;font-weight:700}
+button.go::before,button[aria-pressed=true]::before,.file::before,.bar::before,h2::before{content:"";position:absolute;inset:-4px -3.6%;z-index:-1;background:var(--c);-webkit-mask:url(stroke.webp) center/100% 100%;mask:url(stroke.webp) center/100% 100%}
+h2{position:relative;isolation:isolate;display:inline-block;font-size:32px;padding:2px 14px;margin:0 0 14px -10px}h2::before{inset:38% -6px -2px;opacity:light-dark(.6,.45);opacity:.55}
+:root:lang(zh) :is(h1,h2,.big,.days strong){font-weight:700!important}
 </style></head><body>
 <style>
 #gate{min-height:100vh;min-height:100dvh;background:var(--sky);display:grid;place-items:center;padding:24px 16px}
-#gate form{width:min(380px,100%);display:grid;gap:14px}#gate h1{font-size:44px}#gate label{font-weight:600}#gate p{min-height:24px}
+#gate form{width:min(380px,100%);display:grid;gap:14px}#gate{background:url(sky.webp) center bottom/cover no-repeat,var(--bg)}#gate h1{font-size:54px}#gate input{background:light-dark(#ffffffd9,#221b38e0)}#gate label{font-weight:600}#gate p{min-height:24px}
 </style>
-<section id="gate"><form id="login"><svg viewBox="-50 -50 100 100" width="96" aria-hidden="true"><g fill="var(--hot)"><ellipse cy="-26" rx="17" ry="23"/><ellipse cy="-26" rx="17" ry="23" transform="rotate(72)"/><ellipse cy="-26" rx="17" ry="23" transform="rotate(144)"/><ellipse cy="-26" rx="17" ry="23" transform="rotate(216)"/><ellipse cy="-26" rx="17" ry="23" transform="rotate(288)"/></g><circle r="11" fill="var(--sun)"/></svg>
+<section id="gate"><form id="login"><img src="now.webp" width="150" height="150" alt="" style="margin:0 0 -8px -14px">
 <h1>Journal<br>日記</h1>
 <label id="codebox" hidden>Setup code 設定碼<input id="setupcode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="20"></label>
 <label><span id="pinlabel">PIN 密碼</span><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" style="font-size:32px;letter-spacing:.5em;text-align:center"></label>
