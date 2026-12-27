@@ -35,12 +35,12 @@ h2{position:relative;isolation:isolate;display:inline-block;font-size:32px;paddi
 </style></head><body>
 <style>
 #gate{min-height:100vh;min-height:100dvh;background:var(--sky);display:grid;place-items:center;padding:24px 16px}
-#gate form{width:min(380px,100%);display:grid;gap:14px}#gate{background:url(sky.webp) center bottom/cover no-repeat,var(--bg)}#gate h1{font-size:54px}#gate input{background:light-dark(#ffffffd9,#221b38e0)}#gate label{font-weight:600}#gate p{min-height:24px}
+#gate form{width:min(380px,100%);display:grid;gap:14px}#gate{position:relative;isolation:isolate;background:var(--bg)}#gate::before{content:"";position:absolute;inset:0;z-index:-1;background:url(sky.webp) center bottom/cover no-repeat}@media(prefers-color-scheme:dark){#gate::before{opacity:.38}}#gate h1{font-size:54px}#gate input{background:light-dark(#ffffffd9,#221b38e0)}#gate label{font-weight:600}#gate p{min-height:24px}
 </style>
 <section id="gate"><form id="login"><img src="now.webp" width="150" height="150" alt="" style="margin:0 0 -8px -14px">
 <h1>Journal<br>日記</h1>
 <label id="codebox" hidden>Setup code 設定碼<input id="setupcode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="20"></label>
-<label><span id="pinlabel">PIN 密碼</span><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" style="font-size:32px;letter-spacing:.5em;text-align:center"></label>
+<label><span id="pinlabel">PIN 密碼</span><input id="pin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" style="-webkit-text-security:disc;font-size:32px;letter-spacing:.5em;text-align:center"></label>
 <button class="go" id="enter">Open 開啟</button><p id="gatemsg" role="alert"></p><button type="button" id="recode" style="background:none;border:0">Use a setup code 使用設定碼</button></form></section>
 <script src="supabase-2.119.2.js"></script>
 <script>
