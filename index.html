@@ -29,15 +29,15 @@ fieldset{border:0;margin:0;padding:0}fieldset[disabled]{opacity:.55}[hidden]{dis
 </style>
 <section id="gate"><form id="login"><svg viewBox="-50 -50 100 100" width="96" aria-hidden="true"><g fill="var(--hot)"><ellipse cy="-26" rx="17" ry="23"/><ellipse cy="-26" rx="17" ry="23" transform="rotate(72)"/><ellipse cy="-26" rx="17" ry="23" transform="rotate(144)"/><ellipse cy="-26" rx="17" ry="23" transform="rotate(216)"/><ellipse cy="-26" rx="17" ry="23" transform="rotate(288)"/></g><circle r="11" fill="var(--sun)"/></svg>
 <h1>Journal<br>日記</h1>
-<label>Email 電子郵件<input id="email" type="email" autocomplete="username" required></label>
-<label>Password 密碼<input id="password" type="password" autocomplete="current-password" required></label>
-<button class="go" id="enter">Sign in 登入</button><p id="gatemsg" role="alert"></p></form></section>
+<label id="codebox" hidden>Setup code 設定碼<input id="setupcode" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="20"></label>
+<label><span id="pinlabel">PIN 密碼</span><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" style="font-size:32px;letter-spacing:.5em;text-align:center"></label>
+<button class="go" id="enter">Open 開啟</button><p id="gatemsg" role="alert"></p><button type="button" id="recode" style="background:none;border:0">Use a setup code 使用設定碼</button></form></section>
 <script src="supabase-2.119.2.js"></script>
 <script>
 // Storage for the journal: a signed-in Supabase session. The key below is the public one;
 // the database only answers accounts that have been added as members.
 const journal=(()=>{
-  const URL_="https://aigcyivjfceywuwxzxcc.supabase.co",sb=supabase.createClient(URL_,"sb_publishable_pwdpidYbAmylfYQTEtryYg_8D8x22dJ");
+  const URL_="https://aigcyivjfceywuwxzxcc.supabase.co",sb=supabase.createClient(URL_,"sb_publishable_pwdpidYbAmylfYQTEtryYg_8D8x22dJ",{auth:{persistSession:false,detectSessionInUrl:false}});
   const $=i=>document.getElementById(i),COLS=["settings","days","meals","sleep","photos"];
   const cache=Object.fromEntries(COLS.map(c=>[c,new Map])),night=new Map,subs=[];
   let loaded=false,edits=0,busy=null,dead=null,open;
@@ -67,8 +67,8 @@ const journal=(()=>{
   // photos are private: ask for a one-day link, then draw again
   api.photo=id=>{const l=links.get(id);if(l&&l.till>Date.now())return l.url;if(!want.has(id)){want.add(id);clearTimeout(timer);timer=setTimeout(async()=>{const ids=[...want].filter(i=>!(links.get(i)?.till>Date.now()));if(!ids.length)return;
       try{for(const x of ok(await files.createSignedUrls(ids,86400)))if(x.signedUrl)links.set(x.path,{url:x.signedUrl,till:Date.now()+72e6});api.redraw()}catch(e){console.error(e)}setTimeout(()=>ids.forEach(i=>want.delete(i)),5000)},60)}return BLANK};
-  api.call=async route=>{const{data:{session}}=await sb.auth.getSession();const r=await fetch(URL_+"/functions/v1/oura/"+route,{method:"POST",headers:{Authorization:"Bearer "+session?.access_token}});if(!r.ok)throw new Error("oura "+r.status);return r.json()};
-  api.signOut=async()=>{await sb.auth.signOut({scope:"local"});location.reload()};
+  api.call=async(route,fn="oura")=>{const{data:{session}}=await sb.auth.getSession();const r=await fetch(URL_+"/functions/v1/"+fn+"/"+route,{method:"POST",headers:{Authorization:"Bearer "+session?.access_token}});if(!r.ok)throw new Error(fn+" "+r.status);return r.json()};
+  api.lock=async()=>{await sb.auth.signOut({scope:"local"}).catch(()=>{});location.reload()};
   // the journal itself is stored encrypted; members can fetch the key
   async function unseal(){
     const hex=ok(await sb.rpc("app_key")),key=await crypto.subtle.importKey("raw",Uint8Array.from(hex.match(/../g),h=>parseInt(h,16)),"AES-GCM",false,["decrypt"]);
@@ -80,17 +80,24 @@ const journal=(()=>{
     if(!ok(await sb.rpc("am_member"))){await sb.auth.signOut({scope:"local"});$("gatemsg").textContent="This account hasn't been added to the journal. 此帳號尚未加入。";return}
     await api.refresh();await unseal();open();
     setInterval(()=>{if(!document.hidden)api.refresh().catch(console.error)},60000);
-    document.addEventListener("visibilitychange",()=>{if(!document.hidden)api.refresh().catch(console.error)})}
-  const invite=(location.hash.match(/^#join-([0-9a-f]{64})$/)||[])[1];
-  if(invite){history.replaceState(null,"",location.pathname);$("enter").textContent="Create my login 建立帳號";$("password").autocomplete="new-password";$("password").minLength=10;$("gatemsg").textContent="Choose an email and a new password (10+ characters). 請設定電子郵件和新密碼(至少 10 個字)。"}
-  let joined=false;
-  $("login").onsubmit=async e=>{e.preventDefault();$("enter").disabled=true;$("gatemsg").textContent="";
-    try{if(invite&&!joined){const j=await fetch(URL_+"/functions/v1/join",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({invite,email:$("email").value.trim(),password:$("password").value})}),w=await j.json().catch(()=>({}));
-        if(!j.ok){$("gatemsg").textContent=w.error==="invite"?"This invite was already used or has expired. 邀請已使用或過期。":"Couldn't create the login. Try another email or password. 無法建立,請換一個電子郵件或密碼。";$("enter").disabled=false;return}joined=true}
-      const{error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});$("password").value="";
-      if(error)$("gatemsg").textContent=error.code==="invalid_credentials"||error.status===400?"Wrong email or password. 電子郵件或密碼不正確。":"Couldn't sign in. Try again. 無法登入,請再試一次。";else await enter()}
-    catch(x){console.error(x);$("gatemsg").textContent="Couldn't reach the journal. Try again. 無法連線,請再試一次。"}if($("enter"))$("enter").disabled=false};
-  if(!invite)sb.auth.getSession().then(({data})=>data.session&&enter()).catch(x=>{console.error(x);$("gatemsg").textContent="Couldn't reach the journal. Reload to try again. 無法連線,請重新整理。"});
+    let left=0;document.addEventListener("visibilitychange",()=>{if(document.hidden){left=Date.now();return}if(Date.now()-left>9e5)api.lock();else api.refresh().catch(console.error)})}
+  // This device was set up once with a private code. After that the PIN opens it.
+  const KEY="home-journal-device";let device=null;try{device=JSON.parse(localStorage.getItem(KEY))}catch{}
+  const M={code:"That code is wrong, used or expired. 設定碼不正確、已使用或過期。",wrong:"Wrong PIN. PIN 不正確。",wait:"Too many tries. Wait 5 minutes. 嘗試太多次,請等 5 分鐘。",setup:"This device needs a new setup code. 這台裝置需要新的設定碼。",pin:"The PIN is 4 digits. PIN 是 4 個數字。",net:"Couldn't reach the journal. Try again. 無法連線,請再試一次。",easy:"Pick a PIN that's harder to guess. 請選較難猜的 PIN。",store:"This browser is blocking storage, so it can't be set up. 瀏覽器禁止儲存,無法設定。"};
+  const note=m=>$("gatemsg").textContent=M[m]||M.net;
+  function mode(setup){$("codebox").hidden=!setup;$("recode").hidden=setup;$("pinlabel").textContent=setup?"Choose a 4-digit PIN 設定 4 位數 PIN":"PIN";$("enter").textContent=setup?"Set up this device 設定這台裝置":"Open 開啟";$(setup?"setupcode":"pin").focus()}
+  $("recode").onclick=()=>mode(true);mode(!device);
+  $("pin").oninput=()=>{$("pin").value=$("pin").value.replace(/\D/g,"");if($("pin").value.length===4&&$("codebox").hidden)$("login").requestSubmit()};
+  let going=false;
+  $("login").onsubmit=async e=>{e.preventDefault();if(going)return;const setup=!$("codebox").hidden,pin=$("pin").value;$("gatemsg").textContent="";
+    if(!/^\d{4}$/.test(pin))return note("pin");if(setup&&(/^(\d)\1{3}$/.test(pin)||pin==="1234"||pin==="4321"))return note("easy");
+    if(setup)try{localStorage.setItem(KEY+"-test","1");localStorage.removeItem(KEY+"-test")}catch{return note("store")}
+    going=true;$("enter").disabled=true;
+    try{const r=await fetch(URL_+"/functions/v1/join/"+(setup?"setup":"unlock"),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(setup?{code:$("setupcode").value,pin}:{device:device.device,secret:device.secret,pin})}),w=await r.json();
+      if(!r.ok){$("pin").value="";note(w.error);if(w.error==="setup")mode(true)}
+      else{if(setup){device={device:w.device,secret:w.secret};localStorage.setItem(KEY,JSON.stringify(device));mode(false)}
+        ok(await sb.auth.setSession({access_token:w.access_token,refresh_token:w.refresh_token}));await enter()}}
+    catch(x){console.error(x);if($("gate"))note("net")}going=false;if($("enter"))$("enter").disabled=false};
   window.claude={use:async n=>n==="db"?db:n==="assets"?assets:null};
   return api})();
 </script></body></html>
