@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Journal</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://aigcyivjfceywuwxzxcc.supabase.co; connect-src 'self' https://aigcyivjfceywuwxzxcc.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#ffb8c6">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#220a19);--ink:light-dark(#3a1029,#ffe9ef);--soft:light-dark(#755066,#d3a9bb);--sky:light-dark(#ffb8c6,#4a1535);--wood:light-dark(#5d2140,#c88aa4);--petal:light-dark(#fff,#ffd3de);--hot:light-dark(#c9184a,#ff8fa8);--onhot:light-dark(#fff,#2a0a1c);--sun:#ffc93c;--line:light-dark(#efcfd9,#5b2a45);--field:light-dark(#fff2f5,#33122a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:Gabarito,"PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.1;margin:0;font-weight:800}
+h2{font-size:24px;margin-bottom:14px}p{margin:0}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}.in{max-width:1080px;margin:auto}
+button,input,select,textarea{font:inherit;color:inherit;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);min-height:44px;padding:8px 14px}
+button{cursor:pointer;font-weight:600}input,textarea,select{width:100%}
+button.go,button[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:var(--onhot)}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.soft{color:var(--soft);font-size:15px}
+fieldset{border:0;margin:0;padding:0}fieldset[disabled]{opacity:.55}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#gate{min-height:100vh;min-height:100dvh;background:var(--sky);display:grid;place-items:center;padding:24px 16px}
+#gate form{width:min(380px,100%);display:grid;gap:14px}#gate h1{font-size:44px}#gate label{font-weight:600}#gate p{min-height:24px}
+</style>
+<section id="gate"><form id="login"><svg viewBox="-50 -50 100 100" width="96" aria-hidden="true"><g fill="var(--hot)"><ellipse cy="-26" rx="17" ry="23"/><ellipse cy="-26" rx="17" ry="23" transform="rotate(72)"/><ellipse cy="-26" rx="17" ry="23" transform="rotate(144)"/><ellipse cy="-26" rx="17" ry="23" transform="rotate(216)"/><ellipse cy="-26" rx="17" ry="23" transform="rotate(288)"/></g><circle r="11" fill="var(--sun)"/></svg>
+<h1>Journal<br>日記</h1>
+<label>Email 電子郵件<input id="email" type="email" autocomplete="username" required></label>
+<label>Password 密碼<input id="password" type="password" autocomplete="current-password" required></label>
+<button class="go" id="enter">Sign in 登入</button><p id="gatemsg" role="alert"></p></form></section>
+<script src="supabase-2.119.2.js"></script>
+<script>
+// Storage for the journal: a signed-in Supabase session. The key below is the public one;
+// the database only answers accounts that have been added as members.
+const journal=(()=>{
+  const URL_="https://aigcyivjfceywuwxzxcc.supabase.co",sb=supabase.createClient(URL_,"sb_publishable_pwdpidYbAmylfYQTEtryYg_8D8x22dJ");
+  const $=i=>document.getElementById(i),COLS=["settings","days","meals","sleep","photos"];
+  const cache=Object.fromEntries(COLS.map(c=>[c,new Map])),night=new Map,subs=[];
+  let loaded=false,edits=0,busy=null,dead=null,open;
+  const api={oura:null,redraw(){},unlocked:new Promise(r=>open=r)};
+  const ok=r=>{if(r.error)throw r.error;return r.data};
+  const snap=(id,d)=>({id,exists:!!d,data:()=>d,metadata:{fromCache:false}});
+  const view=c=>{const m=new Map(cache[c]);if(c==="sleep")for(const[k,v]of night)m.set(k,v);return m};
+  const fire=()=>{if(loaded)subs.forEach(f=>f())};
+  async function all(make){const out=[];for(let i=0;;i+=1000){const d=ok(await make().range(i,i+999));out.push(...d);if(d.length<1000)return out}}
+  api.refresh=()=>busy||=(async()=>{try{for(let n=0;n<4;n++){const at=edits;
+      const[docs,sl,st]=await Promise.all([all(()=>sb.from("docs").select("col,id,data").order("col").order("id")),all(()=>sb.from("sleep_nights").select("day,hours,score").order("day")),sb.from("sync_status").select("ran_at,ok").maybeSingle().then(ok)]);
+      if(at!==edits)continue; // something was saved meanwhile: read again
+      COLS.forEach(c=>cache[c].clear());docs.forEach(d=>cache[d.col]?.set(d.id,d.data));
+      night.clear();sl.forEach(x=>night.set(x.day,{hours:x.hours==null?null:Number(x.hours),score:x.score,source:"oura"}));
+      api.oura=st;loaded=true;fire();return}}finally{busy=null}})();
+  const doc=p=>{const[c,id]=p.split("/");return{id,
+    get:async()=>snap(id,cache[c].get(id)),
+    set:async d=>{edits++;try{ok(await sb.from("docs").upsert({col:c,id,data:d,updated_at:new Date().toISOString()}))}finally{edits++}cache[c].set(id,d);fire()},
+    update:async d=>{edits++;try{ok(await sb.rpc("merge_doc",{p_col:c,p_id:id,p_patch:d}))}finally{edits++}cache[c].set(id,{...cache[c].get(id),...d});fire()},
+    delete:async()=>{edits++;try{ok(await sb.from("docs").delete().eq("col",c).eq("id",id))}finally{edits++}cache[c].delete(id);fire()},
+    onSnapshot:f=>{const g=()=>f(snap(id,view(c).get(id)));subs.push(g);if(loaded)g()}}};
+  const db={doc,collection:c=>({doc:i=>doc(c+"/"+(i||crypto.randomUUID())),
+    onSnapshot:(f,bad)=>{const g=()=>f({docs:[...view(c)].map(([i,d])=>snap(i,d)),metadata:{fromCache:false}});subs.push(g);if(dead)bad(dead);else if(loaded)g()}})};
+  const files=sb.storage.from("photos");
+  const assets={upload:async b=>{const id=crypto.randomUUID()+".jpg";ok(await files.upload(id,b,{contentType:"image/jpeg"}));return{id}},delete:async id=>ok(await files.remove([id]))};
+  const links=new Map,want=new Set,BLANK="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";let timer;
+  // photos are private: ask for a one-day link, then draw again
+  api.photo=id=>{const l=links.get(id);if(l&&l.till>Date.now())return l.url;if(!want.has(id)){want.add(id);clearTimeout(timer);timer=setTimeout(async()=>{const ids=[...want].filter(i=>!(links.get(i)?.till>Date.now()));if(!ids.length)return;
+      try{for(const x of ok(await files.createSignedUrls(ids,86400)))if(x.signedUrl)links.set(x.path,{url:x.signedUrl,till:Date.now()+72e6});api.redraw()}catch(e){console.error(e)}setTimeout(()=>ids.forEach(i=>want.delete(i)),5000)},60)}return BLANK};
+  api.call=async route=>{const{data:{session}}=await sb.auth.getSession();const r=await fetch(URL_+"/functions/v1/oura/"+route,{method:"POST",headers:{Authorization:"Bearer "+session?.access_token}});if(!r.ok)throw new Error("oura "+r.status);return r.json()};
+  api.signOut=async()=>{await sb.auth.signOut({scope:"local"});location.reload()};
+  // the journal itself is stored encrypted; members can fetch the key
+  async function unseal(){
+    const hex=ok(await sb.rpc("app_key")),key=await crypto.subtle.importKey("raw",Uint8Array.from(hex.match(/../g),h=>parseInt(h,16)),"AES-GCM",false,["decrypt"]);
+    const f=await fetch("app.bin",{cache:"no-cache"});if(!f.ok)throw new Error("app "+f.status);const b=new Uint8Array(await f.arrayBuffer());
+    const doc=new DOMParser().parseFromString(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:b.slice(0,12)},key,b.slice(12))),"text/html");
+    $("gate").remove();const code=[...doc.querySelectorAll("script")];code.forEach(x=>x.remove());document.body.append(...doc.body.childNodes);
+    for(const x of code){const n=document.createElement("script");n.textContent=x.textContent;document.body.append(n)}}
+  async function enter(){
+    if(!ok(await sb.rpc("am_member"))){await sb.auth.signOut({scope:"local"});$("gatemsg").textContent="This account hasn't been added to the journal. 此帳號尚未加入。";return}
+    await api.refresh();await unseal();open();
+    setInterval(()=>{if(!document.hidden)api.refresh().catch(console.error)},60000);
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden)api.refresh().catch(console.error)})}
+  const invite=(location.hash.match(/^#join-([0-9a-f]{64})$/)||[])[1];
+  if(invite){history.replaceState(null,"",location.pathname);$("enter").textContent="Create my login 建立帳號";$("password").autocomplete="new-password";$("password").minLength=10;$("gatemsg").textContent="Choose an email and a new password (10+ characters). 請設定電子郵件和新密碼(至少 10 個字)。"}
+  let joined=false;
+  $("login").onsubmit=async e=>{e.preventDefault();$("enter").disabled=true;$("gatemsg").textContent="";
+    try{if(invite&&!joined){const j=await fetch(URL_+"/functions/v1/join",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({invite,email:$("email").value.trim(),password:$("password").value})}),w=await j.json().catch(()=>({}));
+        if(!j.ok){$("gatemsg").textContent=w.error==="invite"?"This invite was already used or has expired. 邀請已使用或過期。":"Couldn't create the login. Try another email or password. 無法建立,請換一個電子郵件或密碼。";$("enter").disabled=false;return}joined=true}
+      const{error}=await sb.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});$("password").value="";
+      if(error)$("gatemsg").textContent=error.code==="invalid_credentials"||error.status===400?"Wrong email or password. 電子郵件或密碼不正確。":"Couldn't sign in. Try again. 無法登入,請再試一次。";else await enter()}
+    catch(x){console.error(x);$("gatemsg").textContent="Couldn't reach the journal. Try again. 無法連線,請再試一次。"}if($("enter"))$("enter").disabled=false};
+  if(!invite)sb.auth.getSession().then(({data})=>data.session&&enter()).catch(x=>{console.error(x);$("gatemsg").textContent="Couldn't reach the journal. Reload to try again. 無法連線,請重新整理。"});
+  window.claude={use:async n=>n==="db"?db:n==="assets"?assets:null};
+  return api})();
+</script></body></html>
