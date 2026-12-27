@@ -38,21 +38,22 @@ fieldset{border:0;margin:0;padding:0}fieldset[disabled]{opacity:.55}[hidden]{dis
 // the database only answers accounts that have been added as members.
 const journal=(()=>{
   const URL_="https://aigcyivjfceywuwxzxcc.supabase.co",sb=supabase.createClient(URL_,"sb_publishable_pwdpidYbAmylfYQTEtryYg_8D8x22dJ",{auth:{persistSession:false,detectSessionInUrl:false}});
-  const $=i=>document.getElementById(i),COLS=["settings","days","meals","sleep","photos"];
+  const $=i=>document.getElementById(i),COLS=["settings","days","meals","sleep","photos","appts","tallies"];
   const cache=Object.fromEntries(COLS.map(c=>[c,new Map])),night=new Map,subs=[];
   let loaded=false,edits=0,busy=null,dead=null,open;
   const api={oura:null,redraw(){},unlocked:new Promise(r=>open=r)};
   const ok=r=>{if(r.error)throw r.error;return r.data};
   const snap=(id,d)=>({id,exists:!!d,data:()=>d,metadata:{fromCache:false}});
-  const view=c=>{const m=new Map(cache[c]);if(c==="sleep")for(const[k,v]of night)m.set(k,v);return m};
+  const view=c=>{const m=new Map(cache[c]);if(c==="sleep")for(const[k,v]of night)if(v.hours!=null||v.score!=null)m.set(k,v);return m};
   const fire=()=>{if(loaded)subs.forEach(f=>f())};
   async function all(make){const out=[];for(let i=0;;i+=1000){const d=ok(await make().range(i,i+999));out.push(...d);if(d.length<1000)return out}}
   api.refresh=()=>busy||=(async()=>{try{for(let n=0;n<4;n++){const at=edits;
-      const[docs,sl,st]=await Promise.all([all(()=>sb.from("docs").select("col,id,data").order("col").order("id")),all(()=>sb.from("sleep_nights").select("day,hours,score").order("day")),sb.from("sync_status").select("ran_at,ok").maybeSingle().then(ok)]);
+      const[docs,sl,st]=await Promise.all([all(()=>sb.from("docs").select("col,id,data").order("col").order("id")),all(()=>sb.from("sleep_nights").select("day,hours,score,resting_hr,readiness,steps").order("day")),sb.from("sync_status").select("ran_at,ok").maybeSingle().then(ok)]);
       if(at!==edits)continue; // something was saved meanwhile: read again
       COLS.forEach(c=>cache[c].clear());docs.forEach(d=>cache[d.col]?.set(d.id,d.data));
-      night.clear();sl.forEach(x=>night.set(x.day,{hours:x.hours==null?null:Number(x.hours),score:x.score,source:"oura"}));
+      night.clear();sl.forEach(x=>night.set(x.day,{hours:x.hours==null?null:Number(x.hours),score:x.score,source:"oura",resting_hr:x.resting_hr,readiness:x.readiness,steps:x.steps}));
       api.oura=st;loaded=true;fire();return}}finally{busy=null}})();
+  api.body=k=>night.get(k)||{};
   const doc=p=>{const[c,id]=p.split("/");return{id,
     get:async()=>snap(id,cache[c].get(id)),
     set:async d=>{edits++;try{ok(await sb.from("docs").upsert({col:c,id,data:d,updated_at:new Date().toISOString()}))}finally{edits++}cache[c].set(id,d);fire()},
